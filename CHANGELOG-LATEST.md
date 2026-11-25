@@ -1,7 +1,4 @@
-### Added
-
-- Updated 1.20.1 (thanks, @MurphySlaw!).
-
 ### Fixed
 
-- Fixed outdated `pack.mcmeta`.
+- Replacing a container that still has an unopened loot table no longer spills its loot on the ground and rolls it again
+  in the new block.

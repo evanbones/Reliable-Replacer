@@ -12,6 +12,11 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.Clearable;
+//? if >=1.21 {
+import net.minecraft.world.RandomizableContainer;
+//?} else {
+/*import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
+*///?}
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
@@ -149,7 +154,7 @@ public class BlockUtil {
         if (keepNbt && be != null) {
             nbtData = CompatUtil.saveBlockEntity(be, level.registryAccess());
             if (stateChanged) {
-                if (be instanceof Clearable clearable) clearable.clearContent();
+                clearForSwap(be);
             }
         }
 
@@ -193,6 +198,15 @@ public class BlockUtil {
         return success;
     }
 
+    private static void clearForSwap(BlockEntity be) {
+        //? if >=1.21 {
+        if (be instanceof RandomizableContainer randomizable) randomizable.setLootTable(null);
+        //?} else {
+        /*if (be instanceof RandomizableContainerBlockEntity randomizable) randomizable.setLootTable(null, 0L);
+        *///?}
+        if (be instanceof Clearable clearable) clearable.clearContent();
+    }
+
     public static void safeSetBlock(LevelAccessor level, ChunkAccess currentChunk, BlockPos pos, BlockState state, boolean keepNbt, CompoundTag customNbt, List<ItemReplacement> itemReplacements) {
         int cx = pos.getX() >> 4;
         int cz = pos.getZ() >> 4;
@@ -205,7 +219,7 @@ public class BlockUtil {
             if (oldBe != null) {
                 nbtData = CompatUtil.saveBlockEntity(oldBe, level.registryAccess());
                 if (stateChanged) {
-                    if (oldBe instanceof Clearable clearable) clearable.clearContent();
+                    clearForSwap(oldBe);
                 }
             } else {
                 CompoundTag deferredNbt = CompatUtil.blockEntityNbtForSaving(currentChunk, pos, level.registryAccess());
