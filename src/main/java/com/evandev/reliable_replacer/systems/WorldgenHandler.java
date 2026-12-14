@@ -2,6 +2,7 @@ package com.evandev.reliable_replacer.systems;
 
 import com.evandev.reliable_replacer.api.IProcessedChunk;
 import com.evandev.reliable_replacer.config.ModConfig;
+import com.evandev.reliable_replacer.data.ReplacementRule;
 import com.evandev.reliable_replacer.data.ReplacementResult;
 import com.evandev.reliable_replacer.logic.ChunkRuleCache;
 import com.evandev.reliable_replacer.logic.RuleManager;
@@ -12,11 +13,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.storage.LevelData;
 
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public class WorldgenHandler {
@@ -38,11 +42,13 @@ public class WorldgenHandler {
 
         Set<BlockPos> modifiedPositions = new HashSet<>();
 
-        BlockUtil.processChunkBlocks(chunk, (pos, original) -> {
+        Map<Block, List<ReplacementRule>> rules = RuleManager.rulesForChunk(chunk, ctx.getDimensionId(), false);
+
+        BlockUtil.processChunkBlocks(chunk, rules, (pos, original) -> {
             if (modifiedPositions.contains(pos)) return;
 
             ctx.setPos(pos);
-            ReplacementResult result = RuleManager.getReplacementResult(original, ctx, false);
+            ReplacementResult result = RuleManager.getReplacementResult(original, ctx, false, rules);
 
             if (result != null) {
                 BlockState replacement = result.state();

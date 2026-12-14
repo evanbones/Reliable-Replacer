@@ -161,7 +161,7 @@ public class ReplacementRule {
                         if (id != null && BuiltInRegistries.BLOCK.containsKey(id)) {
                             outputBlocks.add(CompatUtil.getBlock(id));
                         } else {
-                            Constants.LOG.warn("Reliable Replacer: Could not find output block '{}' in the registry. It will be ignored.", outStr);
+                            Constants.LOG.warn("Could not find output block '{}' in the registry. It will be ignored.", outStr);
                         }
                     }
                 }
@@ -198,7 +198,7 @@ public class ReplacementRule {
                 if (rl != null && BuiltInRegistries.BLOCK.containsKey(rl)) {
                     inputBlocks.add(CompatUtil.getBlock(rl));
                 } else {
-                    Constants.LOG.warn("Reliable Replacer: Could not find block '{}' in the registry. It will be ignored.", id);
+                    Constants.LOG.warn("Could not find block '{}' in the registry. It will be ignored.", id);
                 }
             }
         }
@@ -238,7 +238,7 @@ public class ReplacementRule {
             try {
                 parsedOutputNbt = CompatUtil.parseNbt(outputNbt);
             } catch (Exception e) {
-                Constants.LOG.error("Reliable Replacer: Failed to parse output_nbt for rule: {}", outputNbt, e);
+                Constants.LOG.error("Failed to parse output_nbt for rule: {}", outputNbt, e);
             }
         }
 
@@ -246,17 +246,28 @@ public class ReplacementRule {
             try {
                 parsedInputNbt = CompatUtil.parseNbt(inputNbt);
             } catch (Exception e) {
-                Constants.LOG.error("Reliable Replacer: Failed to parse input_nbt for rule: {}", inputNbt, e);
+                Constants.LOG.error("Failed to parse input_nbt for rule: {}", inputNbt, e);
             }
         }
 
         if (itemReplacements != null) {
+            itemReplacements.removeIf(itemReplacement -> {
+                if (itemReplacement == null) return true;
+                if (itemReplacement.match_id == null || itemReplacement.match_id.isBlank()
+                        || itemReplacement.replace_id == null || itemReplacement.replace_id.isBlank()) {
+                    Constants.LOG.error("Skipping item replacement missing 'match_id' or 'replace_id' (match_id={}, replace_id={})",
+                            itemReplacement.match_id, itemReplacement.replace_id);
+                    return true;
+                }
+                itemReplacement.compileMatchPattern();
+                return false;
+            });
             for (ItemReplacement itemReplacement : itemReplacements) {
                 if (itemReplacement.replaceNbt != null && !itemReplacement.replaceNbt.trim().isEmpty()) {
                     try {
                         itemReplacement.parsedReplaceNbt = CompatUtil.parseNbt(itemReplacement.replaceNbt);
                     } catch (Exception e) {
-                        Constants.LOG.error("Reliable Replacer: Failed to parse replace_nbt for item replacement: {}", itemReplacement.replaceNbt, e);
+                        Constants.LOG.error("Failed to parse replace_nbt for item replacement: {}", itemReplacement.replaceNbt, e);
                     }
                 }
             }

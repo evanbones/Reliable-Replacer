@@ -33,7 +33,9 @@ import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import org.jetbrains.annotations.Nullable;
@@ -77,7 +79,6 @@ public class RuleManager {
     /*private static final Identifier NO_TRUNK_BLOCK = new Identifier("__no_trunk__");
     *///?}
     public static volatile boolean HAS_LIVE_RULES = false;
-    public static volatile boolean HAS_AIR_RULES = false;
     public static volatile boolean HAS_RETROGEN_RULES = false;
     public static volatile boolean HAS_FEATURE_RULES = false;
     public static volatile int RETROGEN_RULES_HASH = 0;
@@ -107,7 +108,6 @@ public class RuleManager {
 
         Map<Block, List<ReplacementRule>> blockMap = new IdentityHashMap<>();
         boolean anyLiveRules = false;
-        boolean anyAirRules = false;
         boolean anyRetrogenRules = false;
         boolean anyFeatureRules = false;
         List<ReplacementRule> retrogenRules = new ArrayList<>();
@@ -133,16 +133,11 @@ public class RuleManager {
                 if (rule.shouldRunPlayerBlocks()) {
                     anyLiveRules = true;
                 }
-
-                if (block.defaultBlockState().isAir()) {
-                    anyAirRules = true;
-                }
             }
         }
 
         RULES_BY_BLOCK = blockMap;
         HAS_LIVE_RULES = anyLiveRules;
-        HAS_AIR_RULES = anyAirRules;
         HAS_RETROGEN_RULES = anyRetrogenRules;
         HAS_FEATURE_RULES = anyFeatureRules;
         RETROGEN_RULES_HASH = GSON.toJson(retrogenRules).hashCode();
@@ -378,12 +373,52 @@ public class RuleManager {
         return false;
     }
 
+    public static Map<Block, List<ReplacementRule>> rulesForChunk(ChunkAccess chunk, @Nullable Identifier dimensionId, boolean retrogen) {
+        Map<Block, List<ReplacementRule>> all = RULES_BY_BLOCK;
+        boolean placingFeature = !ACTIVE_FEATURE_STACK.get().isEmpty();
+        Set<Identifier> chunkBiomes = null;
+
+        Map<Block, List<ReplacementRule>> filtered = new IdentityHashMap<>();
+        for (Map.Entry<Block, List<ReplacementRule>> entry : all.entrySet()) {
+            List<ReplacementRule> kept = null;
+            for (ReplacementRule rule : entry.getValue()) {
+                if (retrogen && !rule.shouldRunRetrogen()) continue;
+                if (!placingFeature && rule.features != null && !rule.features.isEmpty()) continue;
+                if (dimensionId != null && rule.parsedDimensions != null && !rule.parsedDimensions.isEmpty()
+                        && !rule.parsedDimensions.contains(dimensionId)) continue;
+                if (rule.parsedBiomes != null && !rule.parsedBiomes.isEmpty() && rule.getBiomeRadius() <= 0) {
+                    if (chunkBiomes == null) chunkBiomes = collectBiomes(chunk);
+                    if (Collections.disjoint(rule.parsedBiomes, chunkBiomes)) continue;
+                }
+                if (kept == null) kept = new ArrayList<>();
+                kept.add(rule);
+            }
+            if (kept != null) filtered.put(entry.getKey(), kept);
+        }
+        return filtered;
+    }
+
+    private static Set<Identifier> collectBiomes(ChunkAccess chunk) {
+        Set<Identifier> biomes = new HashSet<>();
+        for (LevelChunkSection section : chunk.getSections()) {
+            if (section == null) continue;
+            section.getBiomes().getAll(holder -> holder.unwrapKey().ifPresent(key -> biomes.add(CompatUtil.keyId(key))));
+        }
+        return biomes;
+    }
+
     @Nullable
     public static ReplacementResult getReplacementResult(BlockState original, IReplacementContext ctx, boolean isLivePlacement) {
-        if (!ModConfig.get().enabled || RULES_BY_BLOCK.isEmpty() || original == null)
+        return getReplacementResult(original, ctx, isLivePlacement, RULES_BY_BLOCK);
+    }
+
+    @Nullable
+    public static ReplacementResult getReplacementResult(BlockState original, IReplacementContext ctx, boolean isLivePlacement,
+                                                         Map<Block, List<ReplacementRule>> rules) {
+        if (!ModConfig.get().enabled || rules.isEmpty() || original == null)
             return null;
 
-        List<ReplacementRule> candidates = RULES_BY_BLOCK.get(original.getBlock());
+        List<ReplacementRule> candidates = rules.get(original.getBlock());
         if (candidates == null) {
             return null;
         }

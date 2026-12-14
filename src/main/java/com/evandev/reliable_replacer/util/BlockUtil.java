@@ -35,15 +35,20 @@ import java.util.function.Predicate;
 
 public class BlockUtil {
 
-    public static void processChunkBlocks(ChunkAccess chunk, BiConsumer<BlockPos, BlockState> action) {
+    public static void processChunkBlocks(ChunkAccess chunk, Map<Block, ?> rules, BiConsumer<BlockPos, BlockState> action) {
+        if (rules.isEmpty()) return;
         BlockPos.MutableBlockPos mutablePos = new BlockPos.MutableBlockPos();
         int chunkStartX = chunk.getPos().getMinBlockX();
         int chunkStartZ = chunk.getPos().getMinBlockZ();
 
         LevelChunkSection[] sections = chunk.getSections();
-        boolean processAir = RuleManager.HAS_AIR_RULES;
-        Map<Block, ?> rules = RuleManager.RULES_BY_BLOCK;
-        if (rules.isEmpty()) return;
+        boolean processAir = false;
+        for (Block block : rules.keySet()) {
+            if (block.defaultBlockState().isAir()) {
+                processAir = true;
+                break;
+            }
+        }
         Predicate<BlockState> hasRule = state -> rules.containsKey(state.getBlock());
 
         for (int i = 0; i < sections.length; i++) {
@@ -122,7 +127,7 @@ public class BlockUtil {
         *///?} else {
         String itemId = itemTag.getStringOr("id", "");
         //?}
-        if (itemId.matches(replacement.match_id.replace("*", ".*"))) {
+        if (replacement.matchPattern != null && replacement.matchPattern.matcher(itemId).matches()) {
             if (replacement.probability != null && ThreadLocalRandom.current().nextFloat() > replacement.probability) {
                 return;
             }
